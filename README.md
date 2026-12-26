@@ -35,8 +35,13 @@ npm run dev
   days in that sport during the month. The top qualified scorer(s) win a free
   game in that sport the following month.
 - The previous month’s winner(s) for the selected sport are shown on its board.
+- The admin-only Past winners view lists qualified winners for completed
+  months, separately for badminton and pickleball. A player needs at least 11
+  play days that month; ties are shown.
 - Monthly totals reset automatically because each leaderboard is calculated
   from attendance dates; attendance history is retained.
+- The yearly leaderboard shows the top check-in scorer(s) and the unique
+  participants for each sport in the current calendar year.
 
 If you already ran an earlier version of the schema, run
 [`supabase/remove-limits.sql`](./supabase/remove-limits.sql) in the SQL Editor

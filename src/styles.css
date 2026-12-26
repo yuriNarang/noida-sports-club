@@ -98,11 +98,40 @@ h1, h2, p { margin-top: 0; }
 .section-heading h2 { font-family: var(--serif); margin: 7px 0 4px; font-size: 23px; line-height: 1.2; letter-spacing: -.75px; font-weight: 800; }
 .section-heading p { margin: 0; font-size: 11px; color: #849088; }
 .board-controls { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+.free-game-rule { display: flex; align-items: flex-start; gap: 10px; margin: -3px 0 15px; padding: 12px 14px; border: 1px solid #e3eadc; border-radius: 9px; background: #f0f5eb; color: #64746a; }
+.free-game-rule > svg { flex: 0 0 auto; margin-top: 1px; color: var(--green); }
+.free-game-rule p { margin: 0; font-size: 10px; line-height: 1.55; }
+.free-game-rule strong { display: block; margin-bottom: 2px; color: #34443a; font-size: 10px; }
 .sport-selector { display: inline-flex; width: fit-content; padding: 3px; gap: 2px; border: 1px solid #e2e8df; border-radius: 9px; background: #fff; }
 .sport-option { min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #78847c; font-size: 10px; font-weight: 700; cursor: pointer; }
 .sport-option:hover:not(.sport-option-active) { background: #f4f6f1; color: #46564b; }
 .sport-option-active { background: var(--green); color: #fff; }
 .sport-option-active:hover { background: var(--green-dark); }
+.annual-board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.annual-sport-card { min-width: 0; overflow: hidden; border: 1px solid #e8ece5; border-radius: 13px; background: #fff; }
+.annual-sport-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 20px; border-bottom: 1px solid #edf0eb; }
+.annual-sport-heading h3 { margin: 6px 0 0; font-family: var(--serif); font-size: 17px; letter-spacing: -.4px; }
+.annual-player-count { color: #7d8981; font-size: 9px; text-align: right; }
+.annual-winner { display: flex; align-items: center; gap: 11px; margin: 14px; padding: 13px; border-radius: 9px; background: #eff4e9; }
+.annual-winner > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.annual-winner-label { color: #69806e; font-size: 7px; font-weight: 700; letter-spacing: 1px; }
+.annual-winner strong { color: #314238; font-family: var(--serif); font-size: 13px; overflow-wrap: anywhere; }
+.annual-winner > div > span:last-child { color: #7e8a81; font-size: 9px; }
+.annual-empty { margin: 14px; padding: 18px 13px; border-radius: 9px; background: #f8f9f6; color: #7e8a82; font-size: 10px; }
+.annual-participants-heading { display: flex; justify-content: space-between; padding: 15px 20px 10px; color: #78847c; font-size: 9px; }
+.annual-participants-heading strong { color: #46564b; }
+.annual-participants .leader-row { padding: 0 20px; }
+.annual-sport-card .board-footer { border-top: 1px solid #edf0eb; }
+.past-winners-list { display: grid; gap: 12px; }
+.past-month-card { overflow: hidden; border: 1px solid #e8ece5; border-radius: 12px; background: #fff; }
+.past-month-card h3 { margin: 0; padding: 14px 19px; border-bottom: 1px solid #edf0eb; background: #fbfcf9; font-family: var(--serif); font-size: 15px; }
+.past-month-sports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.past-sport-winner { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 15px 19px; }
+.past-sport-winner + .past-sport-winner { border-left: 1px solid #edf0eb; }
+.past-winner-names { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.past-winner-names strong { overflow-wrap: anywhere; color: #35423a; font-size: 11px; }
+.past-winner-names > span, .past-no-winner { color: #849088; font-size: 9px; }
+.past-winner-icon { flex: 0 0 auto; color: #b48b3a; }
 .admin-section > .sport-selector { margin: 0 0 18px; }
 .leaderboard-card { background: #fff; border: 1px solid #e8ece5; border-radius: 13px; overflow: hidden; }
 .leaderboard-head { display: flex; align-items: center; justify-content: space-between; padding: 15px 22px; background: #fbfcf9; border-bottom: 1px solid #edf0eb; color: #8b958e; font-size: 8px; font-weight: 700; letter-spacing: 1.1px; }
@@ -265,6 +294,13 @@ h1, h2, p { margin-top: 0; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .section-heading h2 { font-size: 21px; }
   .board-controls { justify-content: flex-start; }
+  .annual-board-grid { grid-template-columns: 1fr; }
+  .annual-sport-heading { padding: 16px; }
+  .annual-participants .leader-row { padding: 0 13px; }
+  .annual-participants-heading { padding: 13px 14px 9px; }
+  .past-month-sports { grid-template-columns: 1fr; }
+  .past-sport-winner { padding: 13px 14px; }
+  .past-sport-winner + .past-sport-winner { border-top: 1px solid #edf0eb; border-left: 0; }
   .leaderboard-head { padding: 13px 14px; }
   .leader-row { min-height: 59px; padding: 0 13px; gap: 8px; }
   .rank-number { width: 20px; flex-basis: 20px; }

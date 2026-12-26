@@ -20,6 +20,7 @@ import {
 import { isSupabaseConfigured, supabase } from './lib/supabase.js';
 
 const HISTORY_PAGE_SIZE = 50;
+const ATTENDANCE_PAGE_SIZE = 1000;
 const FREE_GAME_MIN_DAYS = 11;
 
 function localDateString(date = new Date()) {
@@ -71,6 +72,45 @@ function rankingFor(players, attendance) {
     .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
 }
 
+function pastMonthlyWinners(attendance, players) {
+  const months = new Map();
+  for (const entry of attendance) {
+    const month = entry.played_on.slice(0, 7);
+    if (!months.has(month)) months.set(month, new Map());
+    const sports = months.get(month);
+    if (!sports.has(entry.sport)) sports.set(entry.sport, new Map());
+    const playersForSport = sports.get(entry.sport);
+    playersForSport.set(
+      entry.player_id,
+      (playersForSport.get(entry.player_id) ?? 0) + 1,
+    );
+  }
+
+  const playerNames = new Map(players.map((player) => [player.id, player.name]));
+  return [...months.entries()]
+    .sort(([first], [second]) => second.localeCompare(first))
+    .map(([month, sports]) => ({
+      month,
+      sports: ['badminton', 'pickleball'].map((sport) => {
+        const ranking = [...(sports.get(sport) ?? new Map()).entries()]
+          .map(([playerId, games]) => ({
+            id: playerId,
+            name: playerNames.get(playerId) ?? 'Unknown player',
+            games,
+          }))
+          .sort((a, b) => b.games - a.games || a.name.localeCompare(b.name));
+        const topScore = ranking[0]?.games ?? 0;
+        return {
+          sport,
+          topScore,
+          winners: topScore >= FREE_GAME_MIN_DAYS
+            ? ranking.filter((player) => player.games === topScore)
+            : [],
+        };
+      }),
+    }));
+}
+
 function App() {
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const year = currentDate.getFullYear();
@@ -81,7 +121,14 @@ function App() {
   const [attendance, setAttendance] = useState([]);
   const [previousAttendance, setPreviousAttendance] = useState([]);
   const [sport, setSport] = useState('badminton');
+  const [boardPeriod, setBoardPeriod] = useState('month');
   const [loading, setLoading] = useState(true);
+  const [yearlyLoading, setYearlyLoading] = useState(false);
+  const [yearlyError, setYearlyError] = useState('');
+  const [yearlyAttendance, setYearlyAttendance] = useState([]);
+  const [pastWinnersLoading, setPastWinnersLoading] = useState(false);
+  const [pastWinnersError, setPastWinnersError] = useState('');
+  const [pastAttendance, setPastAttendance] = useState([]);
   const [error, setError] = useState('');
   const [session, setSession] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -179,6 +226,110 @@ function App() {
     };
   }, [year, month, sport, refreshKey]);
 
+  useEffect(() => {
+    if (!supabase || boardPeriod !== 'year') return undefined;
+
+    let alive = true;
+    const from = monthStart(year, 0);
+    const until = monthStart(year + 1, 0);
+
+    async function loadYearlyAttendance() {
+      setYearlyLoading(true);
+      setYearlyError('');
+      const results = [];
+      let offset = 0;
+      let failed = false;
+
+      while (true) {
+        const { data, error: loadError } = await supabase
+          .from('attendance')
+          .select('player_id, played_on, sport')
+          .gte('played_on', from)
+          .lt('played_on', until)
+          .order('played_on', { ascending: true })
+          .order('player_id', { ascending: true })
+          .order('sport', { ascending: true })
+          .range(offset, offset + ATTENDANCE_PAGE_SIZE - 1);
+
+        if (loadError) {
+          failed = true;
+          if (alive) setYearlyError(loadError.message);
+          break;
+        }
+
+        const page = data ?? [];
+        results.push(...page);
+        if (page.length < ATTENDANCE_PAGE_SIZE) break;
+        offset += page.length;
+      }
+
+      if (alive) {
+        if (!failed) setYearlyAttendance(results);
+        setYearlyLoading(false);
+      }
+    }
+
+    loadYearlyAttendance();
+    return () => {
+      alive = false;
+    };
+  }, [boardPeriod, refreshKey, year]);
+
+  useEffect(() => {
+    if (!supabase || !isAdmin || boardPeriod !== 'winners') return undefined;
+
+    let alive = true;
+    const until = monthStart(year, month);
+
+    async function loadPastAttendance() {
+      setPastWinnersLoading(true);
+      setPastWinnersError('');
+      const results = [];
+      let offset = 0;
+      let failed = false;
+
+      while (true) {
+        const { data, error: loadError } = await supabase
+          .from('attendance')
+          .select('player_id, played_on, sport')
+          .lt('played_on', until)
+          .order('played_on', { ascending: true })
+          .order('player_id', { ascending: true })
+          .order('sport', { ascending: true })
+          .range(offset, offset + ATTENDANCE_PAGE_SIZE - 1);
+
+        if (loadError) {
+          failed = true;
+          if (alive) setPastWinnersError(loadError.message);
+          break;
+        }
+
+        const page = data ?? [];
+        results.push(...page);
+        if (page.length < ATTENDANCE_PAGE_SIZE) break;
+        offset += page.length;
+      }
+
+      if (alive) {
+        if (!failed) setPastAttendance(results);
+        setPastWinnersLoading(false);
+      }
+    }
+
+    loadPastAttendance();
+    return () => {
+      alive = false;
+    };
+  }, [boardPeriod, isAdmin, month, refreshKey, year]);
+
+  useEffect(() => {
+    if (isAdmin) return;
+    setPastAttendance([]);
+    setPastWinnersError('');
+    setPastWinnersLoading(false);
+    if (boardPeriod === 'winners') setBoardPeriod('month');
+  }, [boardPeriod, isAdmin]);
+
   const sportAttendance = useMemo(
     () => attendance.filter((entry) => entry.sport === sport),
     [attendance, sport],
@@ -208,6 +359,12 @@ function App() {
   const lastMonthWinners = lastMonthScore >= FREE_GAME_MIN_DAYS
     ? lastMonthRanking.filter((player) => player.games === lastMonthScore)
     : [];
+  const pastWinnerMonths = useMemo(
+    () => pastMonthlyWinners(pastAttendance, players),
+    [pastAttendance, players],
+  );
+  const displayedBoardPeriod =
+    boardPeriod === 'winners' && !isAdmin ? 'month' : boardPeriod;
   useEffect(() => {
     const timer = window.setInterval(() => setCurrentDate(new Date()), 60_000);
     return () => window.clearInterval(timer);
@@ -360,15 +517,82 @@ function App() {
               <div className="section-heading">
                 <div>
                   <div className="eyebrow board-eyebrow"><Trophy size={14} /> THE RACE IS ON</div>
-                  <h2>Monthly leaderboard</h2>
-                  <p>{sportName(sport)} games joined in {monthTitle(year, month)}</p>
+                  <h2>
+                    {displayedBoardPeriod === 'month'
+                      ? 'Monthly leaderboard'
+                      : displayedBoardPeriod === 'year' ? 'Yearly leaderboard' : 'Past winners'}
+                  </h2>
+                  <p>
+                    {displayedBoardPeriod === 'month'
+                      ? `${sportName(sport)} games joined in ${monthTitle(year, month)}`
+                      : displayedBoardPeriod === 'year'
+                        ? `Full-year badminton and pickleball standings for ${year}`
+                        : 'Monthly free-game winners from previous months'}
+                  </p>
                 </div>
                 <div className="board-controls">
-                  <SportSelector sport={sport} onChange={setSport} label="Choose leaderboard sport" />
+                  <div className="sport-selector" role="group" aria-label="Choose leaderboard period">
+                    {[
+                      ['month', 'Monthly'],
+                      ['year', 'Yearly'],
+                      ...(isAdmin ? [['winners', 'Past winners']] : []),
+                    ].map(([period, label]) => (
+                      <button
+                        className={`sport-option ${displayedBoardPeriod === period ? 'sport-option-active' : ''}`}
+                        type="button"
+                        aria-pressed={displayedBoardPeriod === period}
+                        onClick={() => setBoardPeriod(period)}
+                        key={period}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {displayedBoardPeriod === 'month' && (
+                    <SportSelector sport={sport} onChange={setSport} label="Choose leaderboard sport" />
+                  )}
                 </div>
               </div>
 
-              {loading ? (
+              {displayedBoardPeriod === 'month' && (
+                <div className="free-game-rule">
+                  <Trophy size={17} aria-hidden="true" />
+                  <p>
+                    <strong>How to win a free game</strong>
+                    At month-end, the player(s) with the most check-ins in this sport win a free game next month, if they checked in on at least 11 separate days. Current standings are provisional; ties share the win.
+                  </p>
+                </div>
+              )}
+
+              {displayedBoardPeriod === 'year' ? (
+                yearlyLoading ? (
+                  <div className="loading-state"><span className="loader" /> Loading yearly standings…</div>
+                ) : yearlyError ? (
+                  <ErrorNotice message={yearlyError} />
+                ) : (
+                  <div className="annual-board-grid">
+                    {['badminton', 'pickleball'].map((annualSport) => (
+                      <AnnualBoard
+                        key={annualSport}
+                        sport={annualSport}
+                        year={year}
+                        ranking={rankingFor(
+                          players,
+                          yearlyAttendance.filter((entry) => entry.sport === annualSport),
+                        ).filter((player) => player.games > 0)}
+                      />
+                    ))}
+                  </div>
+                )
+              ) : displayedBoardPeriod === 'winners' && isAdmin ? (
+                pastWinnersLoading ? (
+                  <div className="loading-state"><span className="loader" /> Loading past winners…</div>
+                ) : pastWinnersError ? (
+                  <ErrorNotice message={pastWinnersError} />
+                ) : (
+                  <PastWinners months={pastWinnerMonths} />
+                )
+              ) : loading ? (
                 <div className="loading-state"><span className="loader" /> Loading the leaderboard…</div>
               ) : players.length === 0 ? (
                 <div className="empty-state">
@@ -845,6 +1069,106 @@ function AdminPanel({
         />
       )}
     </section>
+  );
+}
+
+function AnnualBoard({ sport, year, ranking }) {
+  const topScore = ranking[0]?.games ?? 0;
+  const winners = ranking.filter((player) => player.games === topScore);
+
+  return (
+    <section className="annual-sport-card" aria-label={`${sportName(sport)} annual standings`}>
+      <div className="annual-sport-heading">
+        <div>
+          <div className="eyebrow">{sportName(sport).toUpperCase()}</div>
+          <h3>{year} standings</h3>
+        </div>
+        <span className="annual-player-count">
+          {ranking.length} unique {ranking.length === 1 ? 'player' : 'players'}
+        </span>
+      </div>
+      {winners.length > 0 ? (
+        <div className="annual-winner">
+          <span className="stat-icon"><Trophy size={18} /></span>
+          <div>
+            <span className="annual-winner-label">{winners.length > 1 ? 'TIED YEAR WINNERS' : 'YEAR WINNER'}</span>
+            <strong>{winners.map((player) => player.name).join(' & ')}</strong>
+            <span>{topScore} {topScore === 1 ? 'check-in' : 'check-ins'} this year</span>
+          </div>
+        </div>
+      ) : (
+        <div className="annual-empty">No {sportName(sport).toLowerCase()} check-ins this year yet.</div>
+      )}
+      <div className="annual-participants-heading">
+        <strong>Unique players</strong>
+        <span>{ranking.length}</span>
+      </div>
+      {ranking.length > 0 && (
+        <ol className="leaderboard-list annual-participants">
+          {ranking.map((player, index) => (
+            <li
+              className={`leader-row ${player.games === topScore ? 'leader-row-leading' : ''}`}
+              key={player.id}
+            >
+              <span className="rank-number">
+                {player.games === topScore ? <Crown size={16} /> : String(index + 1).padStart(2, '0')}
+              </span>
+              <span className={`player-avatar avatar-${index % 5}`}>{initials(player.name)}</span>
+              <span className="player-name">{player.name}</span>
+              <span className="game-count">{player.games}<small>{player.games === 1 ? ' check-in' : ' check-ins'}</small></span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="board-footer">
+        <span>Each player is listed once.</span>
+        <span>{year}</span>
+      </div>
+    </section>
+  );
+}
+
+function PastWinners({ months }) {
+  if (months.length === 0) {
+    return (
+      <div className="empty-state">
+        <span className="empty-icon"><Trophy size={22} /></span>
+        <strong>No past winners yet</strong>
+        <p>Completed months with attendance will appear here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="past-winners-list">
+      {months.map(({ month, sports }) => {
+        const [year, monthNumber] = month.split('-').map(Number);
+        return (
+          <section className="past-month-card" key={month} aria-label={`Winners for ${month}`}>
+            <h3>{monthTitle(year, monthNumber - 1)}</h3>
+            <div className="past-month-sports">
+              {sports.map(({ sport, topScore, winners }) => (
+                <div className="past-sport-winner" key={sport}>
+                  <span className={`sport-pill sport-pill-${sport}`}>{sportName(sport)}</span>
+                  {winners.length > 0 ? (
+                    <div className="past-winner-names">
+                      <strong>{winners.map((player) => player.name).join(' & ')}</strong>
+                      <span>
+                        {winners.length > 1 ? 'Tied winners · ' : ''}
+                        {topScore} play {topScore === 1 ? 'day' : 'days'}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="past-no-winner">No one qualified</span>
+                  )}
+                  {winners.length > 0 && <Trophy className="past-winner-icon" size={17} />}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
