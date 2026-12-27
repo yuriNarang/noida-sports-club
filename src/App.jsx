@@ -475,6 +475,9 @@ function App() {
 
             <section className="highlight-grid" aria-label="Club highlights">
               <div className="winner-card">
+                <span className="court-art" aria-hidden="true">
+                  <span className="court-ball" />
+                </span>
                 {lastMonthWinners.length > 0 ? (
                   <div className="winner-content">
                     <div className="winner-avatar">{initials(lastMonthWinners[0].name)}</div>
@@ -616,6 +619,7 @@ function App() {
                       <li
                         className={`leader-row ${leadingScore > 0 && player.games === leadingScore ? 'leader-row-leading' : ''} ${index < 3 && player.games > 0 ? `rank-${index + 1}` : ''}`}
                         key={player.id}
+                        style={{ animationDelay: `${Math.min(index, 7) * 45}ms` }}
                       >
                         <span className="rank-number" aria-label={player.games === leadingScore && leadingScore > 0 ? 'Leading player' : `Rank ${index + 1}`}>
                           {leadingScore > 0 && player.games === leadingScore ? <Crown size={17} /> : String(index + 1).padStart(2, '0')}
@@ -623,7 +627,13 @@ function App() {
                         <span className={`player-avatar avatar-${index % 5}`}>{initials(player.name)}</span>
                         <span className="player-name">{player.name}</span>
                         {leadingScore > 0 && player.games === leadingScore && <span className="leader-tag">LEADING</span>}
-                        <span className="game-count">{player.games}<small>{player.games === 1 ? ' game' : ' games'}</small></span>
+                        <span className="game-count">
+                          {player.games}
+                          <small>{player.games === 1 ? ' game' : ' games'}</small>
+                          <span className="score-track" aria-hidden="true">
+                            <span style={{ width: `${(player.games / leadingScore) * 100}%` }} />
+                          </span>
+                        </span>
                       </li>
                     ))}
                   </ol>
@@ -1109,13 +1119,20 @@ function AnnualBoard({ sport, year, ranking }) {
             <li
               className={`leader-row ${player.games === topScore ? 'leader-row-leading' : ''}`}
               key={player.id}
+              style={{ animationDelay: `${Math.min(index, 7) * 45}ms` }}
             >
               <span className="rank-number">
                 {player.games === topScore ? <Crown size={16} /> : String(index + 1).padStart(2, '0')}
               </span>
               <span className={`player-avatar avatar-${index % 5}`}>{initials(player.name)}</span>
               <span className="player-name">{player.name}</span>
-              <span className="game-count">{player.games}<small>{player.games === 1 ? ' check-in' : ' check-ins'}</small></span>
+              <span className="game-count">
+                {player.games}
+                <small>{player.games === 1 ? ' check-in' : ' check-ins'}</small>
+                <span className="score-track" aria-hidden="true">
+                  <span style={{ width: `${(player.games / topScore) * 100}%` }} />
+                </span>
+              </span>
             </li>
           ))}
         </ol>
