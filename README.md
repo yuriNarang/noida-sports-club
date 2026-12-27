@@ -65,7 +65,10 @@ key in this site.
 2. In the repository, add Actions secrets named `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_ANON_KEY` with the Supabase project URL and publishable key.
    The key is intended for browser use; never use a service-role key.
-3. In **Settings → Pages**, select **GitHub Actions** as the build and deploy
+3. Cloudflare Web Analytics is configured in `index.html`. The beacon token is
+   public site configuration, not an account credential; visitor reports are
+   available in your Cloudflare dashboard after deployment.
+4. In **Settings → Pages**, select **GitHub Actions** as the build and deploy
    source.
-4. Push the project to the `main` branch. The workflow deploys the built site
+5. Push the project to the `main` branch. The workflow deploys the built site
    and handles the project-repository URL path automatically.
